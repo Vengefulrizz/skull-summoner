@@ -1,30 +1,40 @@
 package com.skullsummoner;
-import java.io.File; import java.util.Random;
-/** Checks frames, movement and tap counting. Arg: assets dir. */
+import java.io.PrintWriter; import java.util.Arrays; import java.util.Random;
+/** Checks movement, springs and tap counting, and writes poses for test/look.js. Arg: output file. */
 public class Check {
     static void ok(boolean b, String m) { if (!b) throw new AssertionError(m); }
-    public static void main(String[] a) {
-        for (int j = 0; j < Pose.JAWS; j++) for (int y = 0; y < Pose.YAWS; y++)
-            ok(new File(a[0], Pose.asset(j, y)).length() > 1000, "missing " + Pose.asset(j, y));
-        ok(Pose.yawFrame(0) == 15 && Pose.yawFrame(-999) == 0 && Pose.yawFrame(999) == 30, "yaw");
-        boolean open = false;
-        for (float t = 0; t < 1; t += .01f) { int j = Pose.jawFrame(t); ok(j >= 0 && j < Pose.JAWS, "jaw"); open |= j == 2; }
-        ok(open && Pose.jawFrame(0) == 0, "jaw opens and rests closed");
+    public static void main(String[] a) throws Exception {
         TapCounter t = new TapCounter();
         for (int i = 0; i < 4; i++) ok(!t.tap(1000 + i * 200), "early"); ok(t.tap(1800), "fifth");
         for (int i = 0; i < 4; i++) ok(!t.tap(1900 + i * 200), "early 2"); ok(!t.tap(9000), "pause resets");
+        float maxTurn = 0; int hits = 0, strolls = 0;
         for (int s = 0; s < 200; s++) {
-            Motion m = new Motion(new Random(s), 300, 750, 180); float lx = 1e9f, hx = 0, ly = 1e9f, hy = 0;
-            for (int i = 0; i < 60 * 180; i++) {
-                if (i % 700 == 699) m.startle();
-                boolean land = i > 60 * 120; float mx = land ? 2012 : 752, my = land ? 656 : 1916;
-                m.step(1 / 60f, mx, my);
+            Motion m = new Motion(new Random(s), 276, 740, 180); Life l = new Life();
+            float lx = 1e9f, hx = 0, ly = 1e9f, hy = 0, lastYaw = 0;
+            for (int i = 0; i < 90 * 120; i++) {
+                if (i % 1400 == 1399) m.startle();
+                if (i % 1900 == 1500) { m.grab(i * 11); m.dragTo(m.x + 60, m.y - 40, i * 11 + 11); m.release(i * 11 + 12); }
+                boolean land = i > 90 * 90; float mx = land ? 2000 : 740, my = land ? 660 : 1920;
+                m.step(1 / 90f, mx, my);
                 ok(m.x >= 0 && m.x <= mx && m.y >= 0 && m.y <= my, "left screen");
-                ok(Math.abs(m.heading()) <= 1.001f, "heading");
+                if (i < 1399) { strolls++; if (m.hitX != 0 || m.hitY != 0) hits++; }
+                if (Math.max(Math.abs(m.hitX), Math.abs(m.hitY)) > 1.5f) l.jolt(Life.clamp(m.hitX, -3, 3), Life.clamp(m.hitY, -3, 3));
+                if (i % 400 == 0) l.chomp(.64f);
+                l.step(1 / 90f, m.speedX(), m.speedY(), i % 3000 > 2900);
+                ok(!Float.isNaN(l.yaw() + l.pitch() + l.roll() + l.jaw()), "NaN");
+                maxTurn = Math.max(maxTurn, Math.abs(l.yaw() - lastYaw)); lastYaw = l.yaw();
                 if (!land) { lx = Math.min(lx, m.x); hx = Math.max(hx, m.x); ly = Math.min(ly, m.y); hy = Math.max(hy, m.y); }
             }
-            ok(hx - lx > 450 && hy - ly > 850, "stuck in one area, seed " + s);
+            ok(hx - lx > 400 && hy - ly > 700, "stuck in one area, seed " + s);
         }
-        System.out.println("checks passed");
+        ok(maxTurn < 5, "head snaps by " + maxTurn);
+        System.out.println("checks passed; fastest turn " + maxTurn + " deg/frame, edge bumps while strolling " + hits + " in " + strolls + " frames");
+        float[][] poses = {{0,0,0,1,1,1},{-40,6,6,1,1,1},{40,-10,-8,14,1,1},{62,24,20,19,1,1},{-62,-24,20,19,1,1},{0,0,0,17,1,1},{10,0,3,2,.8f,.5f},{0,0,0,6,.9f,.72f}};
+        PrintWriter w = new PrintWriter(a[0]); String sep = "[";
+        for (float[] p : poses) {
+            Scene s = new Scene(); s.pose(p[0], p[1], p[2], p[3], .8f + .2f * p[5] * (2 - p[5]));
+            w.print(sep + "{\"proj\":" + Arrays.toString(s.proj) + ",\"head\":" + Arrays.toString(s.head) + ",\"jaw\":" + Arrays.toString(s.jaw) + ",\"shown\":" + p[5] + "}"); sep = ",";
+        }
+        w.print("]"); w.close();
     }
 }

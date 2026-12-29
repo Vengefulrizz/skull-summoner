@@ -20,8 +20,10 @@ import android.provider.Settings;
 import android.view.Choreographer;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 import java.util.Random;
@@ -29,7 +31,7 @@ import java.util.Random;
 /** Watches the top right corner and runs the skull. */
 public class SkullService extends Service implements Choreographer.FrameCallback {
     static final String STOP = "stop", TOGGLE = "toggle", SHOW_ZONE = "show_zone";
-    private static final float FORM_SECONDS = 0.6f;
+    private static final float FORM_SECONDS = 1.1f;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final TapCounter taps = new TapCounter();
@@ -45,7 +47,8 @@ public class SkullService extends Service implements Choreographer.FrameCallback
     private WindowManager.LayoutParams skullLp;
     private Motion motion;
     private boolean leaving, ticking;
-    private float shown, age, chompLeft, nextChomp, yaw;
+    private Life life;
+    private float shown, age, bob, nextChomp;
     private long lastFrame;
 
     static void send(Context c, String action) {
@@ -64,7 +67,9 @@ public class SkullService extends Service implements Choreographer.FrameCallback
 
     private final Runnable toggleLater = new Runnable() {
         @Override public void run() {
-            if (zone != null) toggle();
+            if (zone == null) return;
+            zone.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            toggle();
         }
     };
 
@@ -168,9 +173,9 @@ public class SkullService extends Service implements Choreographer.FrameCallback
     }
 
     private void summon() {
-        int w = Math.round(125 * dp), h = SkullView.heightFor(w);
-        skull = new SkullView(this, w);
-        skull.pose(0, Pose.YAWS / 2, 0);
+        int w = Math.round(130 * dp), h = SkullView.heightFor(w);
+        skull = new SkullView(this);
+        life = new Life();
         // The window is only as big as the skull, so the rest of the screen stays usable.
         skullLp = new WindowManager.LayoutParams(w, h,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -189,20 +194,12 @@ public class SkullService extends Service implements Choreographer.FrameCallback
         if (Build.VERSION.SDK_INT >= 34) skullLp.setCanPlayMoveAnimation(false);
 
         display.getRealSize(screen);
-        motion = new Motion(rnd, 110 * dp, screen.x - w, 70 * dp);
+        motion = new Motion(rnd, 105 * dp, screen.x - w, 70 * dp);
         skullLp.x = Math.round(motion.x);
         skullLp.y = Math.round(motion.y);
-        skull.setOnTouchListener(new View.OnTouchListener() {
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && motion != null) {
-                    motion.startle();
-                    chompLeft = 0.9f;
-                }
-                return true;
-            }
-        });
+        skull.setOnTouchListener(new Handling());
         leaving = false;
-        shown = age = chompLeft = yaw = 0;
+        shown = age = bob = 0;
         nextChomp = 1.5f;
         wm.addView(skull, skullLp);
         // Newer windows go on top: re-add the corner so the skull can never block its taps.
@@ -236,8 +233,8 @@ public class SkullService extends Service implements Choreographer.FrameCallback
         lastFrame = now;
         age += dt;
 
-        shown += (leaving ? -dt : dt) / FORM_SECONDS;
-        shown = Math.max(0, Math.min(1, shown));
+        if (skull.ready()) shown += (leaving ? -dt : dt) / FORM_SECONDS;
+        shown = Life.clamp(shown, 0, 1);
         if (leaving && shown == 0) {
             removeSkull();
             return;
@@ -245,20 +242,63 @@ public class SkullService extends Service implements Choreographer.FrameCallback
 
         nextChomp -= dt;
         if (nextChomp <= 0) {
-            chompLeft = 0.6f;
-            nextChomp = 2 + rnd.nextFloat() * 4;
+            life.chomp(0.64f);
+            nextChomp = 2.5f + rnd.nextFloat() * 5;
         }
-        chompLeft = Math.max(0, chompLeft - dt);
-        // Turn to face the direction of travel, with a little looking around.
-        float target = motion.heading() * 48 + (float) Math.sin(age * 0.9f) * 12;
-        yaw += (target - yaw) * Math.min(1, dt * 3.5f);
-        skull.pose(Pose.jawFrame(chompLeft), Pose.yawFrame(yaw), shown);
 
         display.getRealSize(screen); // follows rotation
         motion.step(dt, screen.x - skullLp.width, screen.y - skullLp.height);
+        float hit = Math.max(Math.abs(motion.hitX), Math.abs(motion.hitY));
+        if (hit > 1.5f) {
+            life.jolt(Life.clamp(motion.hitX, -3, 3), Life.clamp(motion.hitY, -3, 3));
+            skull.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
+        life.step(dt, motion.speedX(), motion.speedY(), motion.held());
+        skull.show(life, shown);
+
+        bob += ((motion.held() ? 0 : 6 * dp) - bob) * Math.min(1, dt * 4);
         skullLp.x = Math.round(motion.x);
-        skullLp.y = Math.round(motion.y + (float) Math.sin(age * 4) * 5 * dp);
+        skullLp.y = Math.round(motion.y + (float) Math.sin(age * 2.6f) * bob);
         wm.updateViewLayout(skull, skullLp);
         Choreographer.getInstance().postFrameCallback(this);
+    }
+
+    /** Tap to startle it, or pick it up and throw it. */
+    private final class Handling implements View.OnTouchListener {
+        private float downX, downY, offX, offY;
+        private boolean dragging;
+
+        @Override public boolean onTouch(View v, MotionEvent e) {
+            if (motion == null) return true;
+            // Raw coordinates, because the window itself moves under the finger.
+            float x = e.getRawX(), y = e.getRawY();
+            long now = e.getEventTime();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = x;
+                    downY = y;
+                    offX = motion.x - x;
+                    offY = motion.y - y;
+                    dragging = false;
+                    motion.grab(now);
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (!dragging && Math.hypot(x - downX, y - downY)
+                            > ViewConfiguration.get(SkullService.this).getScaledTouchSlop()) dragging = true;
+                    if (dragging) motion.dragTo(x + offX, y + offY, now);
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (dragging) {
+                        motion.release(now);
+                    } else {
+                        motion.startle();
+                        life.chomp(0.96f);
+                    }
+                    break;
+            }
+            return true;
+        }
     }
 }

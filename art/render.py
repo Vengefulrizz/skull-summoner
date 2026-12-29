@@ -1,17 +1,16 @@
-"""Renders the skull frames with Blender's Python module (pip install bpy).
+"""Renders the front view used for the app icons, with Blender's Python module (pip install bpy).
 
-Usage: python3 render.py STL_DIR OUT_DIR [test]
+Usage: python3 render.py STL_DIR OUT_DIR
 STL_DIR holds the skull bones and teeth from BodyParts3D (see README).
-Frames are named f_<jaw>_<yaw>.png.
+The picture is named f_0_15.png. The moving skull is drawn live by the app; see bake.py.
 """
 import glob, math, os, sys
 import bpy
 from mathutils import Matrix, Vector
 
 stl, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-test = len(sys.argv) > 3
 YAWS = 31          # -60..60 degrees, 4 degree steps
-JAWS = [0, 7, 14]  # degrees open
+JAWS = [0]  # degrees open
 W, H = 336, 434
 
 LOWER = {52748, 55686, 55687, 55692, 55693, 55694, 55695, 55703, 55704, 55705, 55706,
@@ -158,7 +157,7 @@ os.makedirs(out, exist_ok=True)
 for j, deg in enumerate(JAWS):
     jaw.rotation_euler = (math.radians(deg), 0, 0)
     for y in range(YAWS):
-        if test and (j, y) not in ((0, 15), (2, 15), (1, 5), (2, 30)):
+        if y != 15:
             continue
         head.rotation_euler = (math.radians(4), 0, math.radians(-60 + 4 * y))
         r.filepath = os.path.join(out, f"f_{j}_{y:02d}.png")

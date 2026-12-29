@@ -1,14 +1,8 @@
-"""Turns render.py's output into app assets. Usage: python3 pack.py FRAMES_DIR REPO_DIR"""
-import glob, os, sys
+"""Turns render.py's picture into the app icons. Usage: python3 pack.py FRAMES_DIR REPO_DIR"""
+import os, sys
 from PIL import Image
 
 src, repo = sys.argv[1:3]
-out = os.path.join(repo, "assets/skull")
-os.makedirs(out, exist_ok=True)
-for f in glob.glob(os.path.join(src, "f_*.png")):
-    name = os.path.basename(f)[:-4] + ".webp"
-    Image.open(f).convert("RGBA").save(os.path.join(out, name), quality=82, method=6)
-
 front = Image.open(os.path.join(src, "f_0_15.png")).convert("RGBA")
 front = front.crop(front.getbbox())
 

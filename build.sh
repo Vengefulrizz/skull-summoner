@@ -4,9 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"; FW=$1; rm -rf build; mkdir -p build/{gen,classes,test}
 S=src/com/skullsummoner
-javac -d build/test $S/{Pose,Motion,TapCounter}.java test/Check.java
-java -cp build/test com.skullsummoner.Check assets
-aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -0 webp -I "$FW" -F build/app.apk
+javac -d build/test $S/{Scene,Life,Motion,TapCounter}.java test/Check.java
+java -cp build/test com.skullsummoner.Check build/poses.json
+aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -A assets -I "$FW" -F build/app.apk
 javac --release 8 -Xlint:-options -cp "$FW" -d build/classes $S/*.java build/gen/com/skullsummoner/R.java
 dalvik-exchange --dex --min-sdk-version=26 --output=build/classes.dex build/classes
 (cd build && aapt add app.apk classes.dex)

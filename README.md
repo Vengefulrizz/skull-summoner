@@ -4,11 +4,13 @@ An Android app: tap the top right corner of the screen 5 times to summon a dark 
 
 ## The skull
 
-`assets/skull` holds frames rendered with Blender by `art/render.py`, from the skull bones and teeth of BodyParts3D (STL files from [Kevin-Mattheus-Moerman/BodyParts3D](https://github.com/Kevin-Mattheus-Moerman/BodyParts3D)). `art/pack.py` turns the renders into the app's frames and icons.
+The app draws the skull live with OpenGL ES 3. `art/bake.py` builds the model, `assets/skull.bin`, from the skull bones and teeth of BodyParts3D (STL files from [Kevin-Mattheus-Moerman/BodyParts3D](https://github.com/Kevin-Mattheus-Moerman/BodyParts3D)). `art/render.py` and `art/pack.py` make the icons.
+
+To see the real shaders and model on a computer, run `build.sh`, then `node test/look.js . look.png` (needs Playwright).
 
 > BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan
 
-The frames and icons are adaptations of that work (colored, lit, posed and rendered) and are shared under the same license, [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en).
+The model and icons are adaptations of that work (simplified, colored, lit and rendered) and are shared under the same license, [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en).
 
 ## Releasing an update
 
