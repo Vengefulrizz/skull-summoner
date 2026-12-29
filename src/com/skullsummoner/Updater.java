@@ -9,7 +9,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -32,19 +35,27 @@ public class Updater extends BroadcastReceiver {
     private static final int NOTE_ID = 2;
     private static final AtomicBoolean busy = new AtomicBoolean();
 
-    static void checkIfDue(Context context) {
-        final Context c = context.getApplicationContext();
+    static void checkIfDue(Context c) {
         long since = System.currentTimeMillis() - Prefs.lastCheck(c);
-        if (since >= 0 && since < EVERY_MS) return;
+        if (since < 0 || since >= EVERY_MS) start(c, false);
+    }
+
+    /** Checks right away and tells the user how it went. */
+    static void checkNow(Context c) { start(c, true); }
+
+    private static void start(Context context, final boolean tell) {
+        final Context c = context.getApplicationContext();
         if (!c.getPackageManager().canRequestPackageInstalls()) return;
         if (!busy.compareAndSet(false, true)) return;
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
-                    check(c);
+                    boolean found = check(c);
+                    if (tell) say(c, found ? "Update found, installing" : "You have the latest version");
                     Prefs.setLastCheck(c, System.currentTimeMillis());
                 } catch (Exception e) { // offline or similar: try again next time
                     Log.w("SkullUpdater", "Update check failed", e);
+                    if (tell) say(c, "Couldn\u2019t check for updates. Try again later.");
                 } finally {
                     busy.set(false);
                 }
@@ -52,11 +63,19 @@ public class Updater extends BroadcastReceiver {
         }, "skull-updater").start();
     }
 
-    private static void check(Context c) throws Exception {
+    private static void say(final Context c, final String message) {
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override public void run() { Toast.makeText(c, message, Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    /** Returns true if a newer version was found and handed to the installer. */
+    private static boolean check(Context c) throws Exception {
         JSONObject latest = new JSONObject(new String(fetch(BASE + "version.json"), "UTF-8"));
         int installed = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
-        if (latest.getInt("versionCode") <= installed) return;
+        if (latest.getInt("versionCode") <= installed) return false;
         install(c, fetch(BASE + latest.getString("apk")));
+        return true;
     }
 
     private static byte[] fetch(String url) throws IOException {

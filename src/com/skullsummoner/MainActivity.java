@@ -15,7 +15,7 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    private TextView status, zoneLabel;
+    private TextView status, zoneLabel, version;
     private Button main, info, summon, updates;
     private SeekBar zone;
 
@@ -37,12 +37,13 @@ public class MainActivity extends Activity {
         summon = button(col);
         summon.setText("Summon or banish now");
         updates = button(col);
-        updates.setText("Allow automatic updates");
         zoneLabel = text(col, 15, 0xFFC9A5A2);
         zone = new SeekBar(this);
         zone.setMax(Prefs.MAX_ZONE - Prefs.MIN_ZONE);
         zone.setProgress(Prefs.zone(this) - Prefs.MIN_ZONE);
         col.addView(zone, new LinearLayout.LayoutParams(-1, -2));
+
+        version = text(col, 14, 0xFFC9A5A2);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(col);
@@ -63,7 +64,8 @@ public class MainActivity extends Activity {
         });
         updates.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, self()));
+                if (getPackageManager().canRequestPackageInstalls()) Updater.checkNow(MainActivity.this);
+                else startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, self()));
             }
         });
         zone.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -122,7 +124,13 @@ public class MainActivity extends Activity {
             main.setText(on ? "Turn off" : "Turn on");
         }
         info.setVisibility(allowed ? View.GONE : View.VISIBLE);
-        updates.setVisibility(getPackageManager().canRequestPackageInstalls() ? View.GONE : View.VISIBLE);
+        updates.setText(getPackageManager().canRequestPackageInstalls()
+                ? "Check for updates" : "Allow automatic updates");
+        try {
+            version.setText("Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e); // this app is always installed
+        }
         int vis = on ? View.VISIBLE : View.GONE;
         summon.setVisibility(vis);
         zoneLabel.setVisibility(vis);
