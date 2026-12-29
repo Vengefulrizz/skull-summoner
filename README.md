@@ -1,6 +1,14 @@
 # Skull Summoner
 
-An Android app: tap the top right corner of the screen 5 times to summon a dark red pixel skull that wanders over whatever you are doing. Tap 5 more times to banish it.
+An Android app: tap the top right corner of the screen 5 times to summon a dark red 3D skull that wanders over whatever you are doing. Tap 5 more times to banish it.
+
+## The skull
+
+`assets/skull` holds frames rendered with Blender by `art/render.py`, from the skull bones and teeth of BodyParts3D (STL files from [Kevin-Mattheus-Moerman/BodyParts3D](https://github.com/Kevin-Mattheus-Moerman/BodyParts3D)). `art/pack.py` turns the renders into the app's frames and icons.
+
+> BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan
+
+The frames and icons are adaptations of that work (colored, lit, posed and rendered) and are shared under the same license, [CC BY-SA 2.1 JP](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en).
 
 ## Releasing an update
 

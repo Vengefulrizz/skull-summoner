@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
         col.setGravity(Gravity.CENTER_HORIZONTAL);
         col.setPadding(pad, pad * 2, pad, pad);
 
-        col.addView(new SkullView(this, Math.round(8 * dp)), new LinearLayout.LayoutParams(-2, -2));
+        col.addView(new SkullView(this, Math.round(190 * dp)), new LinearLayout.LayoutParams(-2, -2));
         status = text(col, 18, 0xFFF0D8D6);
         main = button(col);
         info = button(col);
@@ -44,6 +44,9 @@ public class MainActivity extends Activity {
         col.addView(zone, new LinearLayout.LayoutParams(-1, -2));
 
         version = text(col, 14, 0xFFC9A5A2);
+
+        text(col, 12, 0xFF8F6F6C).setText("Skull made from BodyParts3D, \u00a9 The Database Center for Life Science, "
+                + "licensed under CC Attribution-Share Alike 2.1 Japan. Colored, lit and rendered for this app.");
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(col);

@@ -45,7 +45,7 @@ public class SkullService extends Service implements Choreographer.FrameCallback
     private WindowManager.LayoutParams skullLp;
     private Motion motion;
     private boolean leaving, ticking;
-    private float shown, age, chompLeft, nextChomp;
+    private float shown, age, chompLeft, nextChomp, yaw;
     private long lastFrame;
 
     static void send(Context c, String action) {
@@ -168,10 +168,9 @@ public class SkullService extends Service implements Choreographer.FrameCallback
     }
 
     private void summon() {
-        int cell = Math.max(1, Math.round(6 * dp));
-        int w = Skull.W * cell, h = Skull.H * cell;
-        skull = new SkullView(this, cell);
-        skull.pose(0, true, 0);
+        int w = Math.round(125 * dp), h = SkullView.heightFor(w);
+        skull = new SkullView(this, w);
+        skull.pose(0, Pose.YAWS / 2, 0);
         // The window is only as big as the skull, so the rest of the screen stays usable.
         skullLp = new WindowManager.LayoutParams(w, h,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -203,7 +202,7 @@ public class SkullService extends Service implements Choreographer.FrameCallback
             }
         });
         leaving = false;
-        shown = age = chompLeft = 0;
+        shown = age = chompLeft = yaw = 0;
         nextChomp = 1.5f;
         wm.addView(skull, skullLp);
         // Newer windows go on top: re-add the corner so the skull can never block its taps.
@@ -250,8 +249,10 @@ public class SkullService extends Service implements Choreographer.FrameCallback
             nextChomp = 2 + rnd.nextFloat() * 4;
         }
         chompLeft = Math.max(0, chompLeft - dt);
-        int jaw = chompLeft > 0 ? 1 + Math.round((float) Math.sin(chompLeft * 21)) : 0;
-        skull.pose(jaw, age % 1.4f < 1.1f, shown);
+        // Turn to face the direction of travel, with a little looking around.
+        float target = motion.heading() * 48 + (float) Math.sin(age * 0.9f) * 12;
+        yaw += (target - yaw) * Math.min(1, dt * 3.5f);
+        skull.pose(Pose.jawFrame(chompLeft), Pose.yawFrame(yaw), shown);
 
         display.getRealSize(screen); // follows rotation
         motion.step(dt, screen.x - skullLp.width, screen.y - skullLp.height);

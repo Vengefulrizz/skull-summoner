@@ -40,6 +40,9 @@ final class Motion {
         if (y > maxY) { y = Math.max(0, maxY); vy = -Math.abs(vy); }
     }
 
+    /** Sideways direction of travel, -1 (left) to 1 (right). */
+    float heading() { return vx; }
+
     /** Dart off in a new direction. */
     void startle() {
         double a = Math.atan2(vy, vx) + Math.PI + (rnd.nextFloat() - 0.5f) * 1.5f;
